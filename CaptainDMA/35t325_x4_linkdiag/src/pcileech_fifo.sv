@@ -209,7 +209,7 @@ module pcileech_fifo #(
     localparam          RWPOS_DRP_WR_EN             = 21;
     localparam          RWPOS_GLOBAL_SYSTEM_RESET   = 31;
     
-    wire    [319:0]     ro;
+    wire    [2559:0]    ro;
     reg     [239:0]     rw;
     
     // special non-user accessible registers 
@@ -249,6 +249,8 @@ module pcileech_fifo #(
     assign ro[287:274]  = 0;                            //       SLACK
     // CUSTOM_VALUE
     assign ro[319:288]  = PARAM_CUSTOM_VALUE;           // +024: CUSTOM VALUE
+    // PCIe LINK-TRAINING DIAGNOSTICS (see pcileech_pcie_diag.sv for layout)
+    assign ro[2559:320] = dpcie.diag;                   // +028..+13F: DIAG
     // +028
     
     // ------------------------------------------------------------------------
@@ -295,7 +297,8 @@ module pcileech_fifo #(
             // PCIe DRP, PRSNT#, PERST#
             rw[208+:16] <= 0;                           // +01A: DRP: pcie_drp_di
             rw[224+:9]  <= 0;                           // +01C: DRP: pcie_drp_addr
-            rw[233+:7]  <= 0;                           //       SLACK
+            rw[233]     <= 0;                           //       DIAG CLEAR (clear recorded PCIe link-training diagnostics while 1)
+            rw[234+:6]  <= 0;                           //       SLACK
             // 01E -  
              
         end
@@ -320,6 +323,7 @@ module pcileech_fifo #(
     assign dpcie.drp_we                                 = rw[RWPOS_DRP_WR_EN];
     assign dpcie.drp_addr                               = rw[224+:9];
     assign dpcie.drp_di                                 = rw[208+:16];
+    assign dpcie.diag_clear                             = rw[233];
     
     // ------------------------------------------------------------------------
     // COMMAND / CONTROL FIFO: STATE MACHINE / LOGIC FOR READ/WRITE AND OTHER HOUSEKEEPING TASKS
@@ -349,7 +353,11 @@ module pcileech_fifo #(
     wire [15:0] in_cmd_mask         = {cmd_rx_dout[32+:8], cmd_rx_dout[40+:8]};
     wire        f_rw                = in_cmd_address_byte[15];
     wire        f_shadowcfgspace    = in_cmd_address_byte[14];
-    wire [15:0] in_cmd_data_in      = (in_cmd_address_bit < (f_rw ? $bits(rw) : $bits(ro))) ? (f_rw ? rw[in_cmd_address_bit+:16] : ro[in_cmd_address_bit+:16]) : 16'h0000;
+    // DIAG build: LeechCore always reads 16-bit aligned (DeviceFPGA_ConfigRead: wBaseAddr & 0xfffe),
+    // so the read mux is word-addressed; this keeps the enlarged 0x140-byte CORE-RO bank cheap.
+    // Writes (below) stay byte-addressed - LeechCore does write odd addresses (e.g. 0x19).
+    wire [17:0] in_cmd_rdaddr_bit   = {in_cmd_address_byte[14:1], 4'b0000};
+    wire [15:0] in_cmd_data_in      = (in_cmd_rdaddr_bit < (f_rw ? $bits(rw) : $bits(ro))) ? (f_rw ? rw[in_cmd_rdaddr_bit+:16] : ro[in_cmd_rdaddr_bit+:16]) : 16'h0000;
     wire        in_cmd_read         = cmd_rx_valid & cmd_rx_dout[12] & ~f_shadowcfgspace;
     wire        in_cmd_write        = cmd_rx_valid & cmd_rx_dout[13] & ~f_shadowcfgspace & f_rw;
     assign dshadow2fifo.rx_rden     = cmd_rx_valid & cmd_rx_dout[12] &  f_shadowcfgspace;

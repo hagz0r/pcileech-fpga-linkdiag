@@ -1,0 +1,12 @@
+# Vivado output of build_diag.tcl
+/pcileech_35t325_x4/
+/.Xil/
+/*.log
+/*.jou
+/pcileech_35t325_x4_diag.bin
+/pcileech_35t325_x4_diag.bit
+/timing_summary.txt
+/utilization.txt
+/vivado_featurestore.json
+# xsim
+/sim/work/

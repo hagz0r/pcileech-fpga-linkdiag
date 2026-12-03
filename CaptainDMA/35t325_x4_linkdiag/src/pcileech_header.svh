@@ -252,15 +252,18 @@ interface IfPCIeFifoCore;
     wire                drp_we;
     wire    [8:0]       drp_addr;
     wire    [15:0]      drp_di;
-    
+    // link-training diagnostics (clk_sys domain), CORE-RO bytes 0x28..0x13F
+    wire    [2239:0]    diag;
+    wire                diag_clear;
+
     modport mp_fifo (
-        input drp_rdy, drp_do,
-        output pcie_rst_core, pcie_rst_subsys, drp_en, drp_we, drp_addr, drp_di
+        input drp_rdy, drp_do, diag,
+        output pcie_rst_core, pcie_rst_subsys, drp_en, drp_we, drp_addr, drp_di, diag_clear
     );
 
     modport mp_pcie (
-        input pcie_rst_core, pcie_rst_subsys, drp_en, drp_we, drp_addr, drp_di,
-        output drp_rdy, drp_do
+        input pcie_rst_core, pcie_rst_subsys, drp_en, drp_we, drp_addr, drp_di, diag_clear,
+        output drp_rdy, drp_do, diag
     );
 endinterface
 

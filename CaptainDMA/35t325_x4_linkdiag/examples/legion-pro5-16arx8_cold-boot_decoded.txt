@@ -1,0 +1,77 @@
+CORE-RO size: 0x140 bytes, version 4.15, device id 4, custom 0xD1A90001
+PRSNT/PERST byte (0x22): 0x03
+
+== NOW (t = 313034.138 ms since FPGA start)
+flags: PERST#_high=1, REFCLK_alive=0, user_clk_alive=0, REFCLK_ever=1, user_clk_ever=1, snapshot_ok=1, phy_lnk_up_now=0, user_lnk_up_now=0, user_reset_now=1
+
+== PERST#
+deasserted (rise) 1 times, asserted (fall) 0 times
+first rise   1575.875 ms | last rise   1575.875 ms | last fall          --
+
+== CLOCKS (edges per 655 us window: REFCLK ~128, user_clk ~150..300 when running)
+REFCLK  : first   1518.264 ms last   6142.925 ms window     0 lost 1
+user_clk: first   1518.275 ms last   6142.925 ms window     0 lost 1
+last snapshot from PCIe domain:   6142.904 ms
+
+== LTSSM (PCIe core state machine)
+now: Detect.Quiet   numeric max: Detect.Active
+visited: 00 Detect.Quiet, 02 Detect.Active
+transitions 729 | Polling.Active entries 0 | Compliance entries 0 | Configuration entries 0
+L0 entries 0 | Recovery entries 0 | Detect.ActiveSecond entries 0 | Hot reset 0
+first Polling          -- | first Configuration          -- | first phy link up          --
+sticky: phy_lnk_up_seen=0 user_lnk_up_seen=0 user_reset_released=0 hot_reset_seen=0
+user_clk counter 0x22645000 | lane flags 0x94949494 | phy extra 0x00010FA0
+
+== TRANSCEIVERS (GTP, current values at last snapshot)
+reset FSM: 0x0 IDLE (reset done) | rst_idle=1 rate_idle=1 | rate FSM lane0 = 0
+rxpmaresetdone lanes[3..0]=1111 | shared PLL (GTPE2_COMMON) lock=1
+(GTP has no QPLL reset FSM and no per-channel CPLL: qrst_idle=0 and cpll_lock[3..0]=0000 are normally 0)
+
+== PER-LANE (sticky since FPGA start; lane n = PCIe core lane n = GTP channel n = pcie_rx/tx[n] in the XDC)
+  RXDET  = our TX saw the host receiver termination (receiver detect result 011)
+  GOOD   = 32.8us window with >=64 commas and <=4 8b10b errors -> real data from host
+  COMMA/DECERR/DISPERR also appear on an idle or noisy input; judge by GOOD and the stats
+  lane | flags                                   | max commas/win | min err/win | GOOD win | comma win | rxdet events
+   0   | COMMA DECERR PMARD                      |            ~40 |   n/a/>=255 |        0 |         0 | 0
+   1   | COMMA DECERR PMARD                      |             ~8 |   n/a/>=255 |        0 |         0 | 0
+   2   | COMMA DECERR PMARD                      |            ~28 |   n/a/>=255 |        0 |         0 | 0
+   3   | COMMA DECERR PMARD                      |             ~4 |   n/a/>=255 |        0 |         0 | 0
+first receiver detect          -- | first GOOD window          -- | first window with >=64 commas          --
+
+== FIRST 24 TRANSITIONS
+       0.000 ms  00 Detect.Quiet
+    1518.275 ms  02 Detect.Active
+    1518.275 ms  00 Detect.Quiet
+    1577.544 ms  02 Detect.Active
+    1577.554 ms  00 Detect.Quiet
+    1590.159 ms  02 Detect.Active
+    1590.159 ms  00 Detect.Quiet
+    1602.765 ms  02 Detect.Active
+    1602.765 ms  00 Detect.Quiet
+    1615.370 ms  02 Detect.Active
+    1615.370 ms  00 Detect.Quiet
+    1627.976 ms  02 Detect.Active
+    1627.976 ms  00 Detect.Quiet
+    1640.581 ms  02 Detect.Active
+    1640.581 ms  00 Detect.Quiet
+    1653.187 ms  02 Detect.Active
+    1653.187 ms  00 Detect.Quiet
+    1665.792 ms  02 Detect.Active
+    1665.792 ms  00 Detect.Quiet
+    1678.397 ms  02 Detect.Active
+    1678.397 ms  00 Detect.Quiet
+    1691.003 ms  02 Detect.Active
+    1691.003 ms  00 Detect.Quiet
+    1703.608 ms  02 Detect.Active
+== LAST 8 TRANSITIONS (oldest first)
+    6103.276 ms  02 Detect.Active
+    6103.276 ms  00 Detect.Quiet
+    6115.881 ms  02 Detect.Active
+    6115.881 ms  00 Detect.Quiet
+    6128.486 ms  02 Detect.Active
+    6128.497 ms  00 Detect.Quiet
+    6141.102 ms  02 Detect.Active
+    6141.102 ms  00 Detect.Quiet
+
+== HINTS (automatic, check against the raw data above)
+ - No lane ever detected the host receiver: either the host's receivers (its RX termination) are off, or all our TX paths (FPGA TX -> on-card AC caps -> edge pins) are open.

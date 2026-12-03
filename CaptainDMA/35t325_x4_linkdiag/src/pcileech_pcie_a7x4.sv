@@ -117,9 +117,79 @@ module pcileech_pcie_a7x4(
     assign tlp_tx_tkeep[15:12] = tlp_tx.tkeepdw[3] ? 4'hf : 4'h0;
     
     // ----------------------------------------------------------------------------
+    // PCIe LINK-TRAINING DIAGNOSTICS (readable in CORE-RO without a PCIe link)
+    // ----------------------------------------------------------------------------
+
+    wire [31:0]     diag_lane_flags;    // per-lane live conditions (clk_pcie domain)
+    wire [31:0]     diag_phy_extra;     // current PHY status values (clk_pcie domain)
+    wire [2:0]      diag_first_evt;
+    wire [255:0]    diag_lane_stats;
+    wire            diag_clr_pcie;
+
+    // transceiver control/status ports of pcie_7x_0 (en_transceiver_status_ports = true)
+    wire [11:0]     xc_rxstatus;
+    wire [3:0]      xc_rxcommadet;
+    wire [31:0]     xc_rxnotintable;
+    wire [31:0]     xc_rxdisperr;
+    wire [3:0]      xc_rxpmaresetdone;
+    wire [3:0]      xc_cpll_lock;
+    wire [0:0]      xc_qpll_lock;
+    wire [4:0]      xc_rst_fsm;
+    wire            xc_rst_idle;
+    wire            xc_qrst_idle;
+    wire            xc_rate_idle;
+    wire [19:0]     xc_rate_fsm;
+
+    pcileech_pcie_diag_lanes i_pcileech_pcie_diag_lanes(
+        .clk_pcie                       ( clk_pcie                          ),
+        .clr                            ( diag_clr_pcie                     ),
+        .rxstatus                       ( xc_rxstatus                       ),
+        .rxcommadet                     ( xc_rxcommadet                     ),
+        .rxnotintable                   ( xc_rxnotintable                   ),
+        .rxdisperr                      ( xc_rxdisperr                      ),
+        .rxpmaresetdone                 ( xc_rxpmaresetdone                 ),
+        .cpll_lock                      ( xc_cpll_lock                      ),
+        .qpll_lock                      ( xc_qpll_lock[0]                   ),
+        .rst_fsm                        ( xc_rst_fsm                        ),
+        .rst_idle                       ( xc_rst_idle                       ),
+        .qrst_idle                      ( xc_qrst_idle                      ),
+        .rate_idle                      ( xc_rate_idle                      ),
+        .rate_fsm0                      ( xc_rate_fsm[4:0]                  ),
+        .lane_flags_live                ( diag_lane_flags                   ),
+        .phy_extra_live                 ( diag_phy_extra                    ),
+        .first_evt_live                 ( diag_first_evt                    ),
+        .lane_stats                     ( diag_lane_stats                   )
+    );
+
+    pcileech_pcie_diag i_pcileech_pcie_diag(
+        .clk_sys                        ( clk_sys                           ),
+        .rst                            ( rst                               ),
+        .diag_clear                     ( dfifo_pcie.diag_clear             ),
+        .pcie_perst_n                   ( pcie_perst_n                      ),
+        .refclk_mon                     ( tickcount64_pcie_refclk[9]        ),
+        .clk_pcie                       ( clk_pcie                          ),
+        .pl_ltssm_state                 ( ctx.pl_ltssm_state                ),
+        .pl_phy_lnk_up                  ( ctx.pl_phy_lnk_up                 ),
+        .user_lnk_up                    ( user_lnk_up                       ),
+        .user_reset                     ( rst_pcie_user                     ),
+        .pl_initial_link_width          ( ctx.pl_initial_link_width         ),
+        .pl_sel_lnk_rate                ( ctx.pl_sel_lnk_rate               ),
+        .pl_sel_lnk_width               ( ctx.pl_sel_lnk_width              ),
+        .pl_lane_reversal_mode          ( ctx.pl_lane_reversal_mode         ),
+        .pl_link_partner_gen2_supported ( ctx.pl_link_partner_gen2_supported ),
+        .pl_received_hot_rst            ( ctx.pl_received_hot_rst           ),
+        .lane_flags_live                ( diag_lane_flags                   ),
+        .phy_extra_live                 ( diag_phy_extra                    ),
+        .first_evt_live                 ( diag_first_evt                    ),
+        .lane_stats_live                ( diag_lane_stats                   ),
+        .clr_pcie_out                   ( diag_clr_pcie                     ),
+        .diag                           ( dfifo_pcie.diag                   )
+    );
+
+    // ----------------------------------------------------------------------------
     // PCIe CORE BELOW
     // ----------------------------------------------------------------------------
-      
+
     pcie_7x_0 i_pcie_7x_0 (
         // pcie_7x_mgt
         .pci_exp_txp                ( pcie_tx_p                 ),  // ->
@@ -256,7 +326,53 @@ module pcileech_pcie_a7x4(
         .pcie_drp_di                ( dfifo_pcie.drp_di                 ),  // <- [15:0]
         .pcie_drp_rdy               ( dfifo_pcie.drp_rdy                ),  // ->
         .pcie_drp_do                ( dfifo_pcie.drp_do                 ),  // -> [15:0]
-    
+
+        // transceiver control and status (DIAG build) - controls tied to normal operation
+        .pipe_txprbssel             ( 3'b000                            ),  // <- [2:0]
+        .pipe_rxprbssel             ( 3'b000                            ),  // <- [2:0]
+        .pipe_txprbsforceerr        ( 1'b0                              ),  // <-
+        .pipe_rxprbscntreset        ( 1'b0                              ),  // <-
+        .pipe_loopback              ( 3'b000                            ),  // <- [2:0]
+        .pipe_rxprbserr             (                                   ),  // -> [3:0]
+        .pipe_txinhibit             ( 4'b0000                           ),  // <- [3:0]
+        .pipe_rst_fsm               ( xc_rst_fsm                        ),  // -> [4:0]
+        .pipe_qrst_fsm              (                                   ),  // -> [11:0]
+        .pipe_rate_fsm              ( xc_rate_fsm                       ),  // -> [19:0]
+        .pipe_sync_fsm_tx           (                                   ),  // -> [23:0]
+        .pipe_sync_fsm_rx           (                                   ),  // -> [27:0]
+        .pipe_drp_fsm               (                                   ),  // -> [27:0]
+        .pipe_rst_idle              ( xc_rst_idle                       ),  // ->
+        .pipe_qrst_idle             ( xc_qrst_idle                      ),  // ->
+        .pipe_rate_idle             ( xc_rate_idle                      ),  // ->
+        .pipe_eyescandataerror      (                                   ),  // -> [3:0]
+        .pipe_rxstatus              ( xc_rxstatus                       ),  // -> [11:0]
+        .pipe_dmonitorout           (                                   ),  // -> [59:0]
+        .pipe_cpll_lock             ( xc_cpll_lock                      ),  // -> [3:0]
+        .pipe_qpll_lock             ( xc_qpll_lock                      ),  // -> [0:0]
+        .pipe_rxpmaresetdone        ( xc_rxpmaresetdone                 ),  // -> [3:0]
+        .pipe_rxbufstatus           (                                   ),  // -> [11:0]
+        .pipe_txphaligndone         (                                   ),  // -> [3:0]
+        .pipe_txphinitdone          (                                   ),  // -> [3:0]
+        .pipe_txdlysresetdone       (                                   ),  // -> [3:0]
+        .pipe_rxphaligndone         (                                   ),  // -> [3:0]
+        .pipe_rxdlysresetdone       (                                   ),  // -> [3:0]
+        .pipe_rxsyncdone            (                                   ),  // -> [3:0]
+        .pipe_rxdisperr             ( xc_rxdisperr                      ),  // -> [31:0]
+        .pipe_rxnotintable          ( xc_rxnotintable                   ),  // -> [31:0]
+        .pipe_rxcommadet            ( xc_rxcommadet                     ),  // -> [3:0]
+        .gt_ch_drp_rdy              (                                   ),  // -> [3:0]
+        .pipe_debug_0               (                                   ),  // -> [3:0]
+        .pipe_debug_1               (                                   ),  // -> [3:0]
+        .pipe_debug_2               (                                   ),  // -> [3:0]
+        .pipe_debug_3               (                                   ),  // -> [3:0]
+        .pipe_debug_4               (                                   ),  // -> [3:0]
+        .pipe_debug_5               (                                   ),  // -> [3:0]
+        .pipe_debug_6               (                                   ),  // -> [3:0]
+        .pipe_debug_7               (                                   ),  // -> [3:0]
+        .pipe_debug_8               (                                   ),  // -> [3:0]
+        .pipe_debug_9               (                                   ),  // -> [3:0]
+        .pipe_debug                 (                                   ),  // -> [31:0]
+
         // user interface
         .user_clk_out               ( clk_pcie                          ),  // ->
         .user_reset_out             ( rst_pcie_user                     ),  // ->
