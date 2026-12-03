@@ -1,3 +1,5 @@
+> **This fork** adds [`CaptainDMA/35t325_x4_linkdiag`](CaptainDMA/35t325_x4_linkdiag): a diagnostic build of the CaptainDMA M2 35T x4 firmware for boards that never bring up a PCIe link. It records PERST#, REFCLK, the LTSSM history and per-lane GTP receiver statistics in registers that PCILeech reads over USB without a link. Everything else is unmodified [ufrisk/pcileech-fpga](https://github.com/ufrisk/pcileech-fpga).
+
 PCILeech FPGA Summary:
 =================
 PCILeech FPGA contains software and HDL code for FPGA based devices that may be used together with the [PCILeech Direct Memory Access (DMA) Attack Toolkit](https://github.com/ufrisk/pcileech/) and [MemProcFS - The Memory Process File System](https://github.com/ufrisk/MemProcFS/).
